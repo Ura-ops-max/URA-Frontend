@@ -1,22 +1,23 @@
 import { useState } from 'react';
-import { X, Truck, Store, Loader2, ChevronRight, CreditCard, ShieldCheck } from 'lucide-react';
+import { X, Truck, Store, Loader2, ChevronRight, CreditCard, ShieldCheck, Zap, MapPin } from 'lucide-react';
 import CheckoutAd from '@/components/ads/CheckoutAd';
+import type { CourierProvider, DeliveryOption } from '@/lib/delivery.service';
 
 type PayMode = 'normal' | 'escrow';
 
 interface DeliverySelectionModalProps {
   /** Product subtotal (no delivery). */
   productTotal: number;
-  /** Delivery fee for the route (Fez or Chowdeck), or null if unavailable/not loaded. */
-  deliveryFee: number | null;
+  /** Every courier that can deliver (Chowdeck, Fez), priced by the server. */
+  deliveryOptions: DeliveryOption[];
   deliveryLoading: boolean;
   deliveryError: string | null;
-  /** e.g. "Delivered by Chowdeck · Same day", from the quote. */
-  courierNote?: string | null;
+  /** Shown under the options, e.g. how to unlock same-day delivery. */
+  deliveryHint?: string | null;
   /** Shop this order is with — used to fetch its checkout ad. */
   businessId?: string;
-  /** Called with the buyer's choices: delivery method + payment type. */
-  onSelect: (withDelivery: boolean, mode: PayMode) => void;
+  /** Called with the buyer's choices: courier (null = no delivery) + payment type. */
+  onSelect: (option: DeliveryOption | null, mode: PayMode) => void;
   onClose: () => void;
 }
 
@@ -29,24 +30,26 @@ const formatNaira = (n: number) =>
 
 export default function DeliverySelectionModal({
   productTotal,
-  deliveryFee,
+  deliveryOptions,
   deliveryLoading,
   deliveryError,
-  courierNote,
+  deliveryHint,
   businessId,
   onSelect,
   onClose,
 }: DeliverySelectionModalProps) {
   const [step, setStep] = useState<'delivery' | 'payment'>('delivery');
-  const [withDelivery, setWithDelivery] = useState(false);
+  const [chosen, setChosen] = useState<DeliveryOption | null>(null);
 
-  const canDeliver = deliveryFee != null && deliveryFee > 0;
-  const deliveryTotal = productTotal + (deliveryFee ?? 0);
+  const total = productTotal + (chosen?.totalCost ?? 0);
 
-  const chooseDelivery = (opt: boolean) => {
-    setWithDelivery(opt);
+  const choose = (option: DeliveryOption | null) => {
+    setChosen(option);
     setStep('payment');
   };
+
+  const courierIcon = (p: CourierProvider) =>
+    p === 'chowdeck' ? <Zap className="h-5 w-5" /> : <Truck className="h-5 w-5" />;
 
   return (
     <div
@@ -74,43 +77,64 @@ export default function DeliverySelectionModal({
               Choose a fulfilment method — this sets your total.
             </p>
 
-            <button
-              onClick={() => canDeliver && chooseDelivery(true)}
-              disabled={!canDeliver}
-              className="group w-full flex items-center gap-4 rounded-2xl border-2 border-gray-100 p-4 text-left transition hover:border-orange-500 hover:bg-orange-50/40 disabled:opacity-60 disabled:hover:border-gray-100 disabled:hover:bg-transparent disabled:cursor-not-allowed mb-3"
-            >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-500">
-                <Truck className="h-5 w-5" />
+            {deliveryLoading ? (
+              <div className="mb-3 flex items-center gap-2 rounded-2xl border-2 border-gray-100 p-4 text-sm text-gray-400">
+                <Loader2 className="h-4 w-4 animate-spin" /> Getting delivery prices…
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-black text-gray-900">With Delivery</p>
-                {deliveryLoading ? (
-                  <span className="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5">
-                    <Loader2 className="h-3 w-3 animate-spin" /> Getting delivery fee…
-                  </span>
-                ) : canDeliver ? (
-                  <>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      {formatNaira(productTotal)} + {formatNaira(deliveryFee!)} delivery
-                    </p>
-                    {courierNote && <p className="text-xs font-semibold text-orange-600 mt-0.5">{courierNote}</p>}
-                  </>
-                ) : (
+            ) : deliveryOptions.length === 0 ? (
+              <div className="mb-3 flex items-center gap-4 rounded-2xl border-2 border-gray-100 p-4 opacity-70">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-500">
+                  <Truck className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-black text-gray-900">With Delivery</p>
                   <p className="text-xs text-amber-600 mt-0.5">
                     {deliveryError || 'Select your state on the previous screen first.'}
                   </p>
-                )}
+                </div>
               </div>
-              <div className="text-right">
-                {canDeliver && (
-                  <p className="text-base font-black text-orange-600">{formatNaira(deliveryTotal)}</p>
-                )}
-                <ChevronRight className="ml-auto h-4 w-4 text-gray-300 group-hover:text-orange-500" />
-              </div>
-            </button>
+            ) : (
+              deliveryOptions.map((o) => (
+                <button
+                  key={o.provider}
+                  onClick={() => choose(o)}
+                  className="group w-full flex items-center gap-4 rounded-2xl border-2 border-gray-100 p-4 text-left transition hover:border-orange-500 hover:bg-orange-50/40 mb-3"
+                >
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-500">
+                    {courierIcon(o.provider)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-black text-gray-900">
+                      Delivery by {o.providerName}
+                      {o.eta && (
+                        <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-bold text-green-700 align-middle">
+                          {o.eta}
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {formatNaira(productTotal)} + {formatNaira(o.totalCost)} delivery
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-base font-black text-orange-600">
+                      {formatNaira(productTotal + o.totalCost)}
+                    </p>
+                    <ChevronRight className="ml-auto h-4 w-4 text-gray-300 group-hover:text-orange-500" />
+                  </div>
+                </button>
+              ))
+            )}
+
+            {deliveryHint && !deliveryLoading && (
+              <p className="-mt-1 mb-3 flex items-start gap-1.5 text-xs text-gray-500">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-500" />
+                {deliveryHint}
+              </p>
+            )}
 
             <button
-              onClick={() => chooseDelivery(false)}
+              onClick={() => choose(null)}
               className="group w-full flex items-center gap-4 rounded-2xl border-2 border-gray-100 p-4 text-left transition hover:border-gray-900 hover:bg-gray-50"
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-700">
@@ -143,14 +167,14 @@ export default function DeliverySelectionModal({
             <p className="text-sm text-gray-500 mt-1 mb-6">
               Total{' '}
               <span className="font-bold text-gray-700">
-                {formatNaira(withDelivery ? deliveryTotal : productTotal)}
+                {formatNaira(total)}
               </span>
-              {' '}· {withDelivery ? 'with delivery' : 'no delivery'}
+              {' '}· {chosen ? `delivery by ${chosen.providerName}` : 'no delivery'}
             </p>
 
             {/* Normal — no add-on fee for the buyer */}
             <button
-              onClick={() => onSelect(withDelivery, 'normal')}
+              onClick={() => onSelect(chosen, 'normal')}
               className="group w-full flex items-center gap-4 rounded-2xl border-2 border-gray-100 p-4 text-left transition hover:border-gray-900 hover:bg-gray-50 mb-3"
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-900 text-white">
@@ -168,7 +192,7 @@ export default function DeliverySelectionModal({
 
             {/* Escrow — protected, buyer covers the fee */}
             <button
-              onClick={() => onSelect(withDelivery, 'escrow')}
+              onClick={() => onSelect(chosen, 'escrow')}
               className="group w-full flex items-center gap-4 rounded-2xl border-2 border-gray-100 p-4 text-left transition hover:border-orange-500 hover:bg-orange-50/40"
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-500">

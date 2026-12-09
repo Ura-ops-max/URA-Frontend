@@ -11,6 +11,15 @@ export type DeliveryStatus =
   | 'cancelled'
   | 'failed';
 
+/** One courier the buyer can choose for this route. */
+export interface DeliveryOption {
+  provider: CourierProvider;
+  providerName: string;
+  totalCost: number;
+  /** e.g. "Same day" (Chowdeck). */
+  eta?: string;
+}
+
 export interface DeliveryCost {
   cost: number;
   vat: number;
@@ -21,6 +30,26 @@ export interface DeliveryCost {
   providerName?: string;
   /** e.g. "Same day" (Chowdeck). */
   eta?: string;
+  /** Every courier that can deliver this route (missing on older servers). */
+  options?: DeliveryOption[];
+}
+
+/** The choices to show: `options`, or the single quote from an older server. */
+export function deliveryOptionsOf(quote: DeliveryCost | null | undefined): DeliveryOption[] {
+  if (!quote) return [];
+  const list = Array.isArray(quote.options) ? quote.options : [];
+  if (list.length > 0) return list.filter((o) => o && o.totalCost > 0);
+  const fee = quote.totalCost ?? quote.cost;
+  if (!(fee > 0)) return [];
+  const provider: CourierProvider = quote.provider === 'chowdeck' ? 'chowdeck' : 'fez';
+  return [
+    {
+      provider,
+      providerName: quote.providerName || COURIER_NAME[provider],
+      totalCost: fee,
+      ...(quote.eta ? { eta: quote.eta } : {}),
+    },
+  ];
 }
 
 /**

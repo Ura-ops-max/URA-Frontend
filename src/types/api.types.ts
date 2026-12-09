@@ -65,6 +65,10 @@ export type UserType = {
 export type BusinessType = {
   _id: string;
   businessName: string;
+  /** GeoJSON point [longitude, latitude]; [0, 0] means not set. */
+  location?: { type?: 'Point'; coordinates?: number[] };
+  /** Where `location` came from: the seller's phone, or an address lookup. */
+  locationSource?: 'gps' | 'address';
   /** URL-safe handle for the public page: ura.com.ng/<slug> */
   slug?: string;
   /** Neighbourhood, e.g. "Ora East" (optional). */

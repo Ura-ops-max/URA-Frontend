@@ -8,6 +8,8 @@ import {
   Loader2,
   AlertCircle,
   Wallet,
+  MapPin,
+  Check,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -16,7 +18,8 @@ import { Separator } from '@/components/ui/separator';
 import { useAuthContext } from '@/context/auth-provider';
 import { toast } from 'sonner';
 import API from '@/lib/axios-client';
-import { getDeliveryCost } from '@/lib/delivery.service';
+import { deliveryOptionsOf, getDeliveryCost, type DeliveryOption } from '@/lib/delivery.service';
+import { getCurrentCoords, type Coords } from '@/lib/geolocation';
 import { useWalletBalance } from '@/hooks/api/use-wallet-balance';
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -38,8 +41,8 @@ const shippingSchema = z.object({
     .string()
     .min(1, 'Phone number is required')
     .regex(/^\+?[0-9]{10,15}$/, 'Enter a valid phone number (e.g. +2348012345678)'),
-  // City & street address are temporarily hidden — kept optional so the form
-  // still submits. Re-enable the fields + these validations to bring them back.
+  // City & street address are optional; with them (or "Use my current
+  // location") a same-city courier like Chowdeck can quote.
   state: z.string().min(1, 'Please select your state'),
   city: z.string().max(100, 'City name is too long').optional().or(z.literal('')),
   fullAddress: z.string().max(200, 'Address is too long').optional().or(z.literal('')),
@@ -105,15 +108,28 @@ const CheckoutPage = () => {
     });
   }, [user, business, reset]);
 
-  // Live delivery quote. The server picks the courier for this route: Chowdeck
-  // for a same-city route it serves, otherwise Fez.
+  // Live delivery prices: every courier that can take this route (Chowdeck for
+  // same-city routes it serves, Fez everywhere). The buyer picks one.
   const selectedState = watch('state');
   const typedCity = watch('city');
   const typedAddress = watch('fullAddress');
-  const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
+  const [deliveryOptions, setDeliveryOptions] = useState<DeliveryOption[]>([]);
   const [deliveryLoading, setDeliveryLoading] = useState(false);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
-  const [courierNote, setCourierNote] = useState<string | null>(null);
+  // The buyer's exact spot ("Use my current location"), for a same-day courier.
+  const [coords, setCoords] = useState<Coords | null>(null);
+  const [locating, setLocating] = useState(false);
+  const addMyLocation = async () => {
+    setLocating(true);
+    try {
+      setCoords(await getCurrentCoords());
+      toast.success('Location added');
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLocating(false);
+    }
+  };
   // City and address are typed, so quote once the buyer pauses (not every key).
   const [quotePlace, setQuotePlace] = useState({ city: '', fullAddress: '' });
   useEffect(() => {
@@ -134,46 +150,40 @@ const CheckoutPage = () => {
 
   useEffect(() => {
     if (!selectedState || !firstProductId) {
-      setDeliveryFee(null);
+      setDeliveryOptions([]);
       setDeliveryError(null);
       return;
     }
     let active = true;
     setDeliveryLoading(true);
     setDeliveryError(null);
-    setDeliveryFee(null);
-    setCourierNote(null);
+    setDeliveryOptions([]);
 
     // Hard safety net: never let the row hang on "Calculating…" — if the quote
-    // hasn't resolved in 15s, show an error instead.
+    // hasn't resolved in 20s, show an error instead.
     const timeout = setTimeout(() => {
       if (!active) return;
       active = false;
       setDeliveryLoading(false);
       setDeliveryError('Delivery quote timed out. Please try again.');
-    }, 15000);
+    }, 20000);
 
     getDeliveryCost({
       state: selectedState,
       ...(quotePlace.city ? { city: quotePlace.city } : {}),
       ...(quotePlace.fullAddress ? { fullAddress: quotePlace.fullAddress } : {}),
+      ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
       productId: firstProductId,
     })
       .then((quote) => {
         if (!active) return;
-        const fee = quote?.totalCost ?? quote?.cost;
-        if (fee != null && fee > 0) {
-          setDeliveryFee(fee);
-          setCourierNote(
-            quote.providerName ? `Delivered by ${quote.providerName}${quote.eta ? ` · ${quote.eta}` : ''}` : null,
-          );
-        } else {
-          setDeliveryError(`Delivery to ${selectedState} isn't available right now.`);
-        }
+        const options = deliveryOptionsOf(quote);
+        setDeliveryOptions(options);
+        if (options.length === 0) setDeliveryError(`Delivery to ${selectedState} isn't available right now.`);
       })
       .catch((err) => {
         if (!active) return;
-        setDeliveryFee(null);
+        setDeliveryOptions([]);
         const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
         setDeliveryError(msg || 'Delivery fee unavailable right now.');
       })
@@ -185,7 +195,16 @@ const CheckoutPage = () => {
       active = false;
       clearTimeout(timeout);
     };
-  }, [selectedState, quotePlace, firstProductId]);
+  }, [selectedState, quotePlace, coords, firstProductId]);
+
+  // Only Fez offered and the buyer gave no exact place: say how to get same-day.
+  const deliveryHint =
+    deliveryOptions.length > 0 &&
+    !deliveryOptions.some((o) => o.provider === 'chowdeck') &&
+    !coords &&
+    !quotePlace.fullAddress
+      ? 'Same-day delivery may be available: add your street address or use your current location.'
+      : null;
 
   // Every Payluk payment is an escrow, and Payluk's minimum escrow is ₦1,000.
   const belowMinimum = totalPrice > 0 && totalPrice < MIN_ORDER_AMOUNT;
@@ -210,7 +229,7 @@ const CheckoutPage = () => {
   // the chosen total & fee model, then open the matching payment UI.
   const createOrderAndPay = async (
     formData: ShippingFormValues,
-    withDelivery: boolean,
+    option: DeliveryOption | null,
     mode: 'normal' | 'escrow',
   ) => {
     setIsLoading(true);
@@ -221,10 +240,12 @@ const CheckoutPage = () => {
           city: formData.city,
           state: formData.state,
           phone: formData.phone,
+          ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
         },
-        // With delivery adds the Fez fee; without delivery charges product only.
-        deliveryFee: withDelivery ? (deliveryFee ?? 0) : 0,
-        deliveryMethod: withDelivery ? 'delivery' : 'pickup',
+        // The server prices the chosen courier itself; this fee is only a hint.
+        deliveryFee: option ? option.totalCost : 0,
+        deliveryMethod: option ? 'delivery' : 'pickup',
+        ...(option ? { deliveryProvider: option.provider } : {}),
         paymentMethod: 'card',
         // normal = paid straight to the seller; protected = held until you confirm.
         paymentType: mode === 'normal' ? 'normal' : 'protected',
@@ -272,9 +293,9 @@ const CheckoutPage = () => {
     }
   };
 
-  const handleDeliveryChoice = (withDelivery: boolean, mode: 'normal' | 'escrow') => {
+  const handleDeliveryChoice = (option: DeliveryOption | null, mode: 'normal' | 'escrow') => {
     setShowDeliveryModal(false);
-    if (pendingForm) createOrderAndPay(pendingForm, withDelivery, mode);
+    if (pendingForm) createOrderAndPay(pendingForm, option, mode);
   };
 
   return (
@@ -372,37 +393,31 @@ const CheckoutPage = () => {
                     )}
                   </div>
 
-                  {/* City & Street Address temporarily hidden.
-                      To re-enable, uncomment these blocks and restore the
-                      required validations in shippingSchema above. */}
-                  {/* City
+                  {/* City (optional) */}
                   <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
-                      City
+                      City / Area (optional)
                     </label>
                     <Input
                       {...register('city')}
-                      placeholder="Lagos"
+                      placeholder="Lekki"
                       className={`h-12 rounded-xl border-gray-100 bg-gray-50 focus:bg-white ${
                         errors.city ? 'border-red-400 focus-visible:ring-red-400' : ''
                       }`}
                     />
                     {errors.city && (
-                      <p className="text-[11px] text-red-500 font-semibold ml-1">
-                        {errors.city.message}
-                      </p>
+                      <p className="text-[11px] text-red-500 font-semibold ml-1">{errors.city.message}</p>
                     )}
                   </div>
-                  */}
 
-                  {/* Street address
+                  {/* Street address (optional) */}
                   <div className="md:col-span-2 space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
-                      Street Address
+                      Street Address (optional)
                     </label>
                     <Input
                       {...register('fullAddress')}
-                      placeholder="123 Business Way, Ikeja"
+                      placeholder="12 Admiralty Way"
                       className={`h-12 rounded-xl border-gray-100 bg-gray-50 focus:bg-white ${
                         errors.fullAddress ? 'border-red-400 focus-visible:ring-red-400' : ''
                       }`}
@@ -413,7 +428,37 @@ const CheckoutPage = () => {
                       </p>
                     )}
                   </div>
-                  */}
+
+                  {/* Exact spot for the rider (optional) */}
+                  <div className="md:col-span-2">
+                    {coords ? (
+                      <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-2">
+                        <span className="flex items-center gap-2 text-sm font-semibold text-green-700">
+                          <Check size={16} /> Your current location is added for delivery
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCoords(null)}
+                          className="min-h-11 px-2 text-xs font-bold text-gray-500 hover:text-gray-800"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={addMyLocation}
+                        disabled={locating}
+                        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-bold text-orange-600 hover:bg-orange-100 disabled:opacity-60"
+                      >
+                        {locating ? <Loader2 size={16} className="animate-spin" /> : <MapPin size={16} />}
+                        Use my current location
+                      </button>
+                    )}
+                    <p className="mt-1.5 ml-1 text-[11px] text-gray-400">
+                      Helps the rider find you and can unlock same-day delivery.
+                    </p>
+                  </div>
                 </div>
               </section>
 
@@ -557,10 +602,10 @@ const CheckoutPage = () => {
       {showDeliveryModal && (
         <DeliverySelectionModal
           productTotal={totalPrice}
-          deliveryFee={deliveryFee}
+          deliveryOptions={deliveryOptions}
           deliveryLoading={deliveryLoading}
           deliveryError={deliveryError}
-          courierNote={courierNote}
+          deliveryHint={deliveryHint}
           businessId={sellerBusinessId}
           onSelect={handleDeliveryChoice}
           onClose={() => setShowDeliveryModal(false)}

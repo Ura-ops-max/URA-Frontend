@@ -10,7 +10,11 @@ import {
   Image as ImageIcon,
   Clock,
   X,
+  Check,
+  LocateFixed,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { getCurrentCoords, hasMapPoint } from '@/lib/geolocation';
 import { useAuthContext } from '@/context/auth-provider';
 import { NIGERIAN_STATES } from '@/lib/nigerian-states';
 import { useUserProfile } from '@/hooks/api/use-user-profile';
@@ -25,6 +29,23 @@ const BusinessInfoForm: React.FC = () => {
   const { mutate, isPending } = useUpdateBusiness();
 
   const business = profile?.business;
+
+  // The shop's exact spot: where couriers (Chowdeck, Fez) collect orders.
+  const pinnedByGps = business?.locationSource === 'gps';
+  const hasPoint = hasMapPoint(business?.location?.coordinates);
+  const [locating, setLocating] = useState(false);
+  const pinShopLocation = async () => {
+    setLocating(true);
+    try {
+      const { latitude, longitude } = await getCurrentCoords();
+      // Saved straight away (sellers often forget the Save button).
+      mutate({ latitude, longitude });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLocating(false);
+    }
+  };
 
   // 1. Image & File States
   const [previews, setPreviews] = useState({ businessLogo: '', businessCover: '' });
@@ -344,6 +365,36 @@ const BusinessInfoForm: React.FC = () => {
               className="w-full px-4 py-3 rounded-xl border border-gray-200 outline-none"
               defaultValue={business?.address?.city}
             />
+          </div>
+
+          {/* Pickup spot for couriers */}
+          <div className="space-y-2 md:col-span-2">
+            <p className="text-sm font-bold text-gray-700 flex items-center gap-2">
+              <LocateFixed size={14} className="text-orange-500" /> Pickup location
+            </p>
+            {pinnedByGps ? (
+              <p className="flex items-center gap-2 text-sm font-semibold text-green-700">
+                <Check size={16} /> Pinned from your phone.
+              </p>
+            ) : hasPoint ? (
+              <p className="text-sm text-gray-600">Found from your address. Pin it for the exact spot.</p>
+            ) : (
+              <p className="text-sm text-amber-700">
+                Not set. Riders need it for same-day delivery (Chowdeck).
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={pinShopLocation}
+              disabled={locating || isPending}
+              className="flex min-h-11 items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-bold text-orange-600 hover:bg-orange-100 disabled:opacity-60"
+            >
+              {locating ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />}
+              {pinnedByGps ? 'Update to my current location' : 'Use my current location'}
+            </button>
+            <p className="text-xs text-gray-500">
+              Tap this while you are at your shop. Shoppers only see it if you choose to show your street address.
+            </p>
           </div>
 
           <div className="space-y-2 md:col-span-2">

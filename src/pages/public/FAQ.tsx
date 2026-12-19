@@ -15,7 +15,7 @@ const FAQS = [
   },
   {
     q: 'How does payment work?',
-    a: 'Payments are processed securely through our partner Payluk. You can pay instantly, or use Buyer-Protected Payment so your funds are only released to the seller once your order is confirmed.',
+    a: 'Payments are processed securely through our partner Nuvion. You can pay instantly, or use Buyer-Protected Payment so your funds are only released to the seller once your order is confirmed.',
   },
   {
     q: 'What is Buyer-Protected Payment and why should I use it?',

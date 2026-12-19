@@ -31,7 +31,7 @@ const KB: { keywords: string[]; answer: string }[] = [
   {
     keywords: ['pay', 'payment', 'checkout', 'card', 'transfer'],
     answer:
-      'Payments are handled securely through our partner Payluk. You can pay instantly or use Buyer-Protected Payment so your money is only released once you confirm your order.',
+      'Payments are handled securely through our partner Nuvion. You can pay instantly or use Buyer-Protected Payment so your money is only released once you confirm your order.',
   },
   {
     keywords: ['escrow', 'protect', 'buyer protection'],
@@ -41,7 +41,7 @@ const KB: { keywords: string[]; answer: string }[] = [
   {
     keywords: ['wallet', 'fund', 'balance', 'deposit', 'top up', 'top-up'],
     answer:
-      "You don't need to top up your wallet. At checkout you pay by card in Payluk's secure window. If you already have a balance (for example from sales or a refund), you can pay from it or withdraw it from your Wallet.",
+      "At checkout you pay by bank transfer to your order's dedicated virtual account via Nuvion. If you already have a balance (for example from sales or a refund), you can pay from it or withdraw it from your Wallet.",
   },
   {
     keywords: ['sell', 'seller', 'business', 'list', 'product', 'convert'],

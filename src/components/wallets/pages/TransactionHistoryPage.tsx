@@ -8,11 +8,11 @@ import { ActivityRow } from '../ui/ActivityRow';
 export default function TransactionHistoryPage() {
   const { user } = useCurrentUser();
   const [page, setPage] = useState(1);
-  const { data, isLoading } = useWalletActivity(user?.paylukCustomerId, page, 15);
+  const { data, isLoading } = useWalletActivity(user?.nuvionAccountId, page, 15);
   const rows = data?.data ?? [];
   const pagination = data?.pagination;
 
-  if (!user?.paylukCustomerId) {
+  if (!user?.nuvionAccountId) {
     return (
       <div className="py-16 text-center text-gray-400">
         <p className="text-sm font-bold">Payment profile not set up</p>

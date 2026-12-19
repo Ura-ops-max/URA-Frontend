@@ -166,7 +166,7 @@ const ORDERS_PATH = '/dashboard/orders';
 const PaymentCompletePage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  // Payluk's widget sends the buyer back here with ?orderId=<URA order id>.
+  // Payment return lands here with ?orderId=<URA order id>.
   const orderId = searchParams.get('orderId');
   const [status, setStatus] = useState<Status>('loading');
   const [order, setOrder] = useState<OrderSummary | null>(null);
@@ -178,7 +178,7 @@ const PaymentCompletePage = () => {
       setErrorMessage('No order reference found. Please check your orders page.');
       return;
     }
-    // Only URA's backend decides the order is paid (it checks with Payluk);
+    // Only URA's backend decides the order is paid (it checks with Nuvion);
     // this page just asks until it is. Timers are cancelled on unmount so
     // leaving the page doesn't get yanked back to orders later.
     let cancelled = false;
@@ -250,7 +250,7 @@ const PaymentCompletePage = () => {
     };
   }, [orderId, navigate]);
 
-  // Payment sent but Payluk hasn't confirmed it yet.
+  // Payment sent but Nuvion hasn't confirmed it yet.
   if (status === 'pending') {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center px-6">
@@ -260,7 +260,7 @@ const PaymentCompletePage = () => {
           </div>
           <h1 className="text-2xl font-black text-gray-900 mb-2">Confirming your payment</h1>
           <p className="text-sm text-gray-500">
-            We&apos;re waiting for Payluk to confirm order {order?.orderNumber}. This usually takes under a
+            We&apos;re waiting for Nuvion to confirm order {order?.orderNumber}. This usually takes under a
             minute. You don&apos;t need to pay again. You&apos;ll get a notification and an email as soon as it&apos;s confirmed.
           </p>
           <button

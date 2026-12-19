@@ -38,7 +38,8 @@ export type UserType = {
   username: string;
   email: string;
   phone?: string;
-  paylukCustomerId?: string;
+  nuvionAccountId?: string;
+  nuvionBan?: string;
   shippingAddress?: {
     phone?: string;
     city?: string;

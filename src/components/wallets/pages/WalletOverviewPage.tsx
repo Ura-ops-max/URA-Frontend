@@ -16,7 +16,7 @@ const WalletOverviewPage = () => {
 
       <EscrowOverview />
 
-      {user?.paylukCustomerId && <RecentTransactions customerId={user.paylukCustomerId} />}
+      {user?.nuvionAccountId && <RecentTransactions customerId={user.nuvionAccountId} />}
     </>
   );
 };

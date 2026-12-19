@@ -4,7 +4,7 @@ import API from '@/lib/axios-client';
 import { toast } from 'sonner';
 
 /**
- * Guards any action that requires the user to have a Payluk payment profile.
+ * Guards any action that requires the user to have a Nuvion payment profile.
  *
  * If the user has no profile yet but already has a valid phone on file, the
  * profile is created SILENTLY in the background (no modal) and then the action
@@ -27,7 +27,7 @@ export function usePaylukGuard() {
 
   const guard = useCallback(
     async (action: () => void) => {
-      if (user?.paylukCustomerId) {
+      if (user?.nuvionAccountId) {
         action();
         return;
       }
@@ -59,7 +59,7 @@ export function usePaylukGuard() {
       setPendingAction(() => action);
       setShowModal(true);
     },
-    [user?.paylukCustomerId, user?.firstName, phoneValid, phoneOnFile, refetchAuth],
+    [user?.nuvionAccountId, user?.firstName, phoneValid, phoneOnFile, refetchAuth],
   );
 
   const onModalSuccess = useCallback(() => {

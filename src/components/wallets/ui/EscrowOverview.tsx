@@ -9,7 +9,7 @@ const formatAmount = (amount: number, currency = 'NGN') => formatMoney(amount, c
 
 export const EscrowOverview = () => {
   const { user } = useCurrentUser();
-  const { data: wallet, isLoading } = useWalletBalance(user?.paylukCustomerId);
+  const { data: wallet, isLoading } = useWalletBalance(user?.nuvionAccountId);
 
   if (isLoading) {
     return (

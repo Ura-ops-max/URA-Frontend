@@ -115,7 +115,7 @@ export default function UploadTab({ onSaved }: { onSaved: () => void }) {
       onSaved();
       toast.success(`Saved: ${res.saved.created} new, ${res.saved.updated} updated.`);
     } catch (err: any) {
-      if (err?.response?.data?.code === 'PAYLUK_SETUP_REQUIRED') {
+      if (err?.response?.data?.code === 'NUVION_SETUP_REQUIRED' || err?.response?.data?.code === 'PAYLUK_SETUP_REQUIRED') {
         toast.error('Set up your payment profile first (Settings › Payment setup).');
       } else {
         toast.error(apiError(err, 'Could not save. Please try again.'));

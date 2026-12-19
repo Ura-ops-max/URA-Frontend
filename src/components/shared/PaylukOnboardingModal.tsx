@@ -124,7 +124,7 @@ export default function PaylukOnboardingModal({ onSuccess, onDismiss }: Props) {
             ) : (
               <>
                 To buy or sell on this platform you need a{' '}
-                <span className="font-bold text-gray-700">Payluk payment profile</span>. This is a
+                <span className="font-bold text-gray-700">Nuvion payment profile</span>. This is a
                 one-time setup using your phone number.
               </>
             )}

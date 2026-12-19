@@ -13,7 +13,7 @@ const PaylukSetupPage = () => {
 
   const [phone, setPhone] = useState((user as any)?.phone || '');
   const [isLoading, setIsLoading] = useState(false);
-  const [isDone, setIsDone] = useState(!!(user as any)?.paylukCustomerId);
+  const [isDone, setIsDone] = useState(!!(user as any)?.nuvionAccountId);
 
   const handleSetup = async () => {
     if (!phone.trim()) {
@@ -149,7 +149,7 @@ const PaylukSetupPage = () => {
                 <div className="mt-6 flex items-center justify-center gap-2 text-xs text-gray-400">
                   <ShieldCheck size={14} className="text-blue-400" />
                   <span className="font-bold">
-                    Secured by Payluk · Buyer protection on every order
+                    Secured by Nuvion · Buyer protection on every order
                   </span>
                 </div>
               </>

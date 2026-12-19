@@ -28,7 +28,7 @@ const PrivacyPolicy = () => (
         heading: 'Payments',
         body: (
           <p>
-            Payment and escrow transactions are handled by our payment partner, Payluk. We share only the
+            Payment and escrow transactions are handled by our payment partner, Nuvion. We share only the
             information needed to complete a transaction and never store your full card details.
           </p>
         ),

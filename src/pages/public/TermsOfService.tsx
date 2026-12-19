@@ -29,7 +29,7 @@ const TermsOfService = () => (
         heading: 'Payments and Buyer Protection',
         body: (
           <p>
-            Payments are processed through our payment partner, Payluk. At checkout you can choose Normal
+            Payments are processed through our payment partner, Nuvion. At checkout you can choose Normal
             Payment or Buyer-Protected Payment (escrow). With either, your payment is held securely and
             released to the seller once you confirm you received your order. The two differ only in who pays
             the payment processing fee: with Buyer-Protected Payment you pay it, with Normal Payment the

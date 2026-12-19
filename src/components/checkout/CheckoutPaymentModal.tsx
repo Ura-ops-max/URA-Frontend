@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { X, Check, Loader2, Wallet, ShieldCheck, CreditCard, Info } from 'lucide-react';
+import { X, Check, Loader2, Wallet, ShieldCheck, Info, Copy, Landmark } from 'lucide-react';
 import { toast } from 'sonner';
-import { useEscrowCheckout } from 'payluk-escrow-inline-checkout/react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import CheckoutAd from '@/components/ads/CheckoutAd';
@@ -11,31 +10,22 @@ import { useWalletBalance } from '@/hooks/api/use-wallet-balance';
 import {
   paymentsApi,
   paymentErrorMessage,
+  type BankTransferDetails,
   type PaymentType,
   type StartPaymentResponse,
 } from '@/lib/payments-api';
 
-/**
- * One payment screen for both payment types. URA's backend creates the
- * escrow and returns the payment token; Payluk's Checkout SDK widget collects
- * the money over this page. Only the backend decides an order is paid (from
- * Payluk's webhook, or by checking with Payluk): after the widget reports
- * back, this screen asks the backend and waits.
- */
 interface CheckoutPaymentModalProps {
   orderId: string;
   orderNumber?: string;
   paymentType: PaymentType;
-  /** From POST /orders/:id/pay. */
   payment: StartPaymentResponse;
-  /** Shop this order is with — used to fetch its checkout ad. */
   businessId?: string;
   onClose: () => void;
-  /** Called once the backend reports the order paid. */
   onPaid: () => void;
 }
 
-type Phase = 'ready' | 'starting' | 'confirming' | 'paid' | 'slow';
+type Phase = 'ready' | 'confirming' | 'paid' | 'slow';
 
 const POLL_MS = 4_000;
 const POLL_FOR_MS = 3 * 60_000;
@@ -57,24 +47,20 @@ export default function CheckoutPaymentModal({
   onPaid,
 }: CheckoutPaymentModalProps) {
   const [phase, setPhase] = useState<Phase>('ready');
-  // While the Payluk widget is open we hide our overlay so it isn't covered.
-  const [widgetOpen, setWidgetOpen] = useState(false);
+  const [bankTransfer, setBankTransfer] = useState<BankTransferDetails>(payment.bankTransfer);
   const [walletBusy, setWalletBusy] = useState(false);
-  // The buyer closed the payment window without paying: offer WhatsApp.
+  const [copied, setCopied] = useState(false);
   const [attemptFailed, setAttemptFailed] = useState(false);
+
   const { data: orderData } = useQuery({
     queryKey: ['order', orderId, 'for-whatsapp'],
     queryFn: async () => (await orderAPI.getOrderById(orderId)).data?.order,
     enabled: attemptFailed,
     staleTime: 60_000,
   });
-  const { pay } = useEscrowCheckout();
   const { data: wallet } = useWalletBalance(payment.customerId);
 
   const mountedRef = useRef(true);
-  // The first attempt uses the reference we were given; later ones get a new
-  // one from the backend (Payluk wants a unique reference per checkout).
-  const usedFirstRef = useRef(false);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -91,7 +77,29 @@ export default function CheckoutPaymentModal({
     setTimeout(() => mountedRef.current && onPaid(), 1200);
   }, [onPaid]);
 
-  // Ask URA's backend (which checks with Payluk) until the order is paid.
+  // If the virtual account number is still provisioning, poll status until active.
+  useEffect(() => {
+    if (bankTransfer.accountNumber) return;
+    const t = setInterval(async () => {
+      if (!mountedRef.current) return;
+      try {
+        const s = await paymentsApi.status(orderId);
+        if (s.paymentStatus === 'paid') {
+          clearInterval(t);
+          finishPaid();
+          return;
+        }
+        if (s.bankTransfer?.accountNumber) {
+          setBankTransfer(s.bankTransfer);
+          clearInterval(t);
+        }
+      } catch {
+        /* ignore */
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [bankTransfer.accountNumber, orderId, finishPaid]);
+
   const waitForConfirmation = useCallback(() => {
     setPhase('confirming');
     const until = Date.now() + POLL_FOR_MS;
@@ -104,7 +112,10 @@ export default function CheckoutPaymentModal({
         /* network blip: keep waiting */
       }
       if (Date.now() >= until) {
-        if (mountedRef.current) setPhase('slow');
+        if (mountedRef.current) {
+          setAttemptFailed(true);
+          setPhase('slow');
+        }
         return;
       }
       pollTimer.current = setTimeout(() => void check(), POLL_MS);
@@ -112,54 +123,18 @@ export default function CheckoutPaymentModal({
     void check();
   }, [orderId, finishPaid]);
 
-  // ── Main button: Payluk's Checkout SDK widget ─────────────────────────────
-  const payWithWidget = async () => {
-    if (typeof pay !== 'function') {
-      toast.error('Payment window not ready. Refresh the page and try again.');
-      return;
-    }
-    setPhase('starting');
-    let attempt = payment;
+  const copyAccountNumber = async () => {
+    if (!bankTransfer.accountNumber) return;
     try {
-      if (usedFirstRef.current) attempt = await paymentsApi.start(orderId);
-      usedFirstRef.current = true;
-    } catch (err: any) {
-      setPhase('ready');
-      if (err?.response?.data?.code === 'ALREADY_PAID') return finishPaid();
-      toast.error(paymentErrorMessage(err, 'Could not start the payment. Please try again.'));
-      return;
-    }
-
-    setWidgetOpen(true);
-    try {
-      await pay({
-        paymentToken: attempt.paymentToken,
-        reference: attempt.reference,
-        redirectUrl: `${window.location.origin}/payment-complete?orderId=${encodeURIComponent(orderId)}`,
-        brand: 'URA',
-        logoUrl: `${window.location.origin}/icon-192.png`,
-        customerId: attempt.customerId,
-        // The widget says it's done: the backend still has to confirm it.
-        callback: () => {
-          setWidgetOpen(false);
-          waitForConfirmation();
-        },
-        onClose: () => {
-          setWidgetOpen(false);
-          setAttemptFailed(true);
-          setPhase('ready');
-          toast.info('Payment window closed. Your order is saved; you can pay again.');
-        },
-      });
-    } catch (err: any) {
-      console.error('[checkout] Payluk widget failed to open:', err?.code ?? err);
-      setWidgetOpen(false);
-      setPhase('ready');
-      toast.error(err?.message || 'Could not open the payment window. Please try again.');
+      await navigator.clipboard.writeText(bankTransfer.accountNumber);
+      setCopied(true);
+      toast.success('Account number copied');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error('Could not copy account number');
     }
   };
 
-  // ── Pay from wallet: only when the balance covers it, only on a tap ───────
   const canPayFromWallet = (wallet?.mainBalance ?? 0) >= payment.amountToPay;
   const payWithWallet = async () => {
     if (walletBusy) return;
@@ -177,15 +152,12 @@ export default function CheckoutPaymentModal({
   };
 
   const { breakdown } = payment;
-  const busy = phase === 'starting' || phase === 'confirming' || walletBusy;
-  const showChoices = phase === 'ready' || phase === 'starting';
+  const busy = phase === 'confirming' || walletBusy;
+  const showChoices = phase === 'ready';
 
   return (
     <div
-      // Phones: a sheet from the bottom. Larger screens: centred.
-      className={`fixed inset-0 z-50 items-end justify-center sm:items-center sm:p-4 bg-black/40 backdrop-blur-sm ${
-        widgetOpen ? 'hidden' : 'flex'
-      }`}
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 bg-black/40 backdrop-blur-sm"
       onClick={busy ? undefined : onClose}
     >
       <div
@@ -205,7 +177,6 @@ export default function CheckoutPaymentModal({
         )}
 
         <div className="p-5 sm:p-8">
-          {/* Grab handle (phones) */}
           <div className="mx-auto -mt-1 mb-4 h-1.5 w-10 rounded-full bg-gray-200 sm:hidden" aria-hidden />
           <div className="flex items-center gap-4 mb-6 pr-8">
             <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center shrink-0">
@@ -220,7 +191,6 @@ export default function CheckoutPaymentModal({
             </div>
           </div>
 
-          {/* Breakdown */}
           <dl className="mb-6 space-y-2 rounded-2xl bg-gray-50 px-4 py-3 text-sm">
             <Row label="Items" value={formatNaira(breakdown.items)} />
             {breakdown.delivery > 0 && <Row label="Delivery" value={formatNaira(breakdown.delivery)} />}
@@ -234,16 +204,25 @@ export default function CheckoutPaymentModal({
           {phase === 'confirming' && (
             <div className="py-8 flex flex-col items-center gap-3 text-gray-500" role="status">
               <Loader2 className="h-7 w-7 animate-spin text-orange-400" />
-              <p className="text-sm font-bold">Confirming your payment...</p>
-              <p className="text-xs text-gray-400 text-center">This usually takes a few seconds.</p>
+              <p className="text-sm font-bold">Confirming your bank transfer...</p>
+              <p className="text-xs text-gray-400 text-center">
+                We&apos;re checking for your transfer. This usually takes a few seconds.
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => setPhase('ready')}
+                className="mt-2 rounded-xl text-xs"
+              >
+                Show account details again
+              </Button>
             </div>
           )}
 
           {phase === 'slow' && (
             <div className="py-6 flex flex-col items-center gap-3 text-center" role="status">
-              <p className="text-sm font-bold text-gray-900">We're still confirming your payment</p>
+              <p className="text-sm font-bold text-gray-900">We&apos;re still confirming your transfer</p>
               <p className="text-xs text-gray-500">
-                You'll get a notice as soon as it's confirmed. You don't need to pay again.
+                You&apos;ll get a notice as soon as it arrives. You don&apos;t need to transfer again.
               </p>
               <Button onClick={onPaid} className="mt-2 rounded-xl bg-gray-900 hover:bg-black">
                 Go to my order
@@ -263,20 +242,61 @@ export default function CheckoutPaymentModal({
 
           {showChoices && (
             <>
-              <Button
-                onClick={() => void payWithWidget()}
-                disabled={busy}
-                className="w-full h-14 rounded-xl font-bold gap-2 bg-orange-500 hover:bg-orange-600 text-base disabled:opacity-50"
-              >
-                {phase === 'starting' ? <Loader2 className="animate-spin" size={18} /> : <CreditCard size={18} />}
-                Pay {formatNaira(payment.amountToPay)}
-              </Button>
-              <p className="mt-2 text-center text-[11px] text-gray-400">
-                Pay securely with Payluk without leaving URA.
-              </p>
+              <div className="rounded-2xl border border-orange-100 bg-orange-50/40 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-orange-600">
+                  <Landmark size={15} />
+                  Pay via Bank Transfer
+                </div>
+
+                {bankTransfer.accountNumber ? (
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-500">Bank</span>
+                      <span className="font-bold text-gray-900">{bankTransfer.bankName || 'Nuvion Bank'}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-500">Account Number</span>
+                      <button
+                        type="button"
+                        onClick={() => void copyAccountNumber()}
+                        className="flex items-center gap-1.5 font-mono text-base font-black text-gray-900 hover:text-orange-600"
+                      >
+                        {bankTransfer.accountNumber}
+                        {copied ? <Check size={14} className="text-green-600" /> : <Copy size={14} />}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-500">Account Name</span>
+                      <span className="font-semibold text-gray-800 truncate max-w-[200px]">
+                        {bankTransfer.accountName || 'URA Marketplace'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-500">Exact Amount</span>
+                      <span className="font-black text-orange-600">{formatNaira(payment.amountToPay)}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-3 flex items-center gap-2 text-xs text-gray-500">
+                    <Loader2 size={15} className="animate-spin text-orange-500" />
+                    Generating your dedicated transfer account number...
+                  </div>
+                )}
+
+                <Button
+                  onClick={waitForConfirmation}
+                  disabled={!bankTransfer.accountNumber || busy}
+                  className="w-full h-12 rounded-xl font-bold gap-2 bg-orange-500 hover:bg-orange-600 text-sm disabled:opacity-50"
+                >
+                  I&apos;ve sent {formatNaira(payment.amountToPay)}
+                </Button>
+                <p className="text-center text-[11px] text-gray-400">
+                  Secured by Nuvion · Transfer the exact amount above from any Nigerian bank app.
+                </p>
+              </div>
 
               {canPayFromWallet && (
-                <div className="mt-5 rounded-2xl border border-gray-100 p-4">
+                <div className="mt-4 rounded-2xl border border-gray-100 p-4">
                   <div className="flex items-center justify-between mb-3">
                     <span className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-gray-500">
                       <Wallet size={16} className="text-orange-500" />

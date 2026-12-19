@@ -25,9 +25,9 @@ const AppLayoutContent = () => {
   const [paylukDismissed, setPaylukDismissed] = useState(false);
   const { user, isAuthenticated, refetchAuth } = useAuthContext();
 
-  // Show the onboarding modal for any authenticated user without a Payluk profile.
+  // Show the onboarding modal for any authenticated user without a Nuvion account.
   // Dismissed state is session-only — reappears on next login until they set it up.
-  const showPaylukModal = isAuthenticated && !!user && !user.paylukCustomerId && !paylukDismissed;
+  const showPaylukModal = isAuthenticated && !!user && !user.nuvionAccountId && !paylukDismissed;
 
   return (
     <>

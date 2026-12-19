@@ -1,5 +1,4 @@
-// Payment calls go to URA's backend only. The backend talks to Payluk; the
-// browser never calls Payluk's API (only the Checkout SDK widget does).
+// Payment calls go to URA's backend only. The backend talks to Nuvion.
 import API from '@/lib/axios-client';
 
 export type PaymentType = 'normal' | 'protected';
@@ -11,14 +10,20 @@ export interface PaymentBreakdown {
   total: number;
 }
 
+export interface BankTransferDetails {
+  accountNumber: string | null;
+  bankName: string | null;
+  accountName: string | null;
+  status: 'active' | 'pending';
+}
+
 export interface StartPaymentResponse {
-  paymentToken: string;
   reference: string;
   amountToPay: number;
   breakdown: PaymentBreakdown;
-  /** The buyer's own Payluk customer id (for the SDK's customerId). */
   customerId: string;
   paymentType: PaymentType;
+  bankTransfer: BankTransferDetails;
 }
 
 export interface PaymentStatus {
@@ -27,6 +32,7 @@ export interface PaymentStatus {
   paymentType: PaymentType;
   payoutReleased: boolean;
   disputeStatus: 'open' | 'investigating' | 'refunded' | 'split' | 'resolved' | null;
+  bankTransfer?: BankTransferDetails | null;
 }
 
 export interface DisputeEntry {

@@ -6,7 +6,6 @@ import './index.css';
 import App from './App.tsx';
 import QueryProvider from './context/query-provider.tsx';
 import { Toaster } from 'sonner';
-import PaylukInit from '@/components/shared/PaylukInit.tsx';
 
 // After a new deploy, a tab opened earlier may ask for a page file that no
 // longer exists. Reload once to pick up the new build (guarded against loops).
@@ -36,7 +35,6 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryProvider>
       <NuqsAdapter>
-        <PaylukInit />
         <App />
       </NuqsAdapter>
       <Toaster />

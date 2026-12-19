@@ -32,7 +32,7 @@ const BusinessWarningModal = ({ onClose }: { onClose: () => void }) => {
     },
     onError: (error: any) => {
       const code = error.response?.data?.code;
-      if (code === 'PAYLUK_PROFILE_REQUIRED') {
+      if (code === 'NUVION_PROFILE_REQUIRED' || code === 'PAYLUK_PROFILE_REQUIRED') {
         // No Payluk profile — open onboarding modal, then retry conversion
         setShowPaylukModal(true);
         return;
@@ -146,7 +146,7 @@ const BusinessWarningModal = ({ onClose }: { onClose: () => void }) => {
 
                 <div className="mt-5 flex items-center justify-center gap-2 text-xs text-gray-400">
                   <ShieldCheck size={13} className="text-blue-400" />
-                  <span className="font-bold">Secured by Payluk · Your data is encrypted</span>
+                  <span className="font-bold">Secured by Nuvion · Your data is encrypted</span>
                 </div>
               </div>
             )}

@@ -172,7 +172,7 @@ export default function WithdrawalPage() {
   const [otp, setOtp] = useState('');
   const [needsOtp, setNeedsOtp] = useState(false);
 
-  const customerId = user?.paylukCustomerId;
+  const customerId = user?.nuvionAccountId;
   const { data: walletBalance } = useWalletBalance(customerId);
   const mainBalance = walletBalance?.mainBalance ?? 0;
 
@@ -227,10 +227,9 @@ export default function WithdrawalPage() {
       }
 
       const name = resp.data?.accountName;
-      if (!name) throw new Error('Could not retrieve account name');
-      setAccountName(name);
+      setAccountName(name || holderName || '');
       setVerified(true);
-      toast.success('Account verified!');
+      toast.success(name ? 'Account verified!' : 'Bank validated. Confirm your account name below.');
     } catch (err: any) {
       toast.error(err?.response?.data?.message ?? 'Account verification failed.');
     } finally {
@@ -500,16 +499,18 @@ export default function WithdrawalPage() {
             )}
           </div>
 
-          {/* Account name (verified) */}
-          {verified && accountName && (
-            <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-green-50 border border-green-100">
-              <CheckCircle2 size={16} className="text-green-500 shrink-0" />
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-                  Account Name
-                </p>
-                <p className="text-sm font-black text-gray-900">{accountName}</p>
-              </div>
+          {/* Account name */}
+          {verified && (
+            <div>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5 block">
+                Account Name <span className="text-red-400">*</span>
+              </label>
+              <Input
+                value={accountName}
+                onChange={(e) => setAccountName(e.target.value)}
+                placeholder="Full name on bank account"
+                className="h-11 rounded-xl border-gray-200 font-semibold"
+              />
             </div>
           )}
 

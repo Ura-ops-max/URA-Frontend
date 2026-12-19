@@ -57,7 +57,7 @@ const CheckoutPage = () => {
   const { cart, totalPrice } = useCartContext();
   const { user, related } = useAuthContext();
   // Shown during checkout so the buyer can see what they have to pay with.
-  const { data: wallet, isLoading: walletLoading } = useWalletBalance(user?.paylukCustomerId);
+  const { data: wallet, isLoading: walletLoading } = useWalletBalance(user?.nuvionAccountId);
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   // Flow: "Proceed to Pay" → stash the validated form + open the delivery
@@ -274,7 +274,7 @@ const CheckoutPage = () => {
       });
     } catch (error: any) {
       const code = error?.response?.data?.code;
-      if (code === 'PAYLUK_PROFILE_REQUIRED') {
+      if (code === 'NUVION_PROFILE_REQUIRED' || code === 'PAYLUK_PROFILE_REQUIRED') {
         onModalDismiss();
         guard(() => {});
         return;
@@ -283,7 +283,7 @@ const CheckoutPage = () => {
         toast.error('Payments are busy. Please try again in a moment.');
         return;
       }
-      if (code === 'PRODUCT_NOT_AVAILABLE' || code === 'PAYLUK_SETUP_REQUIRED') {
+      if (code === 'PRODUCT_NOT_AVAILABLE' || code === 'NUVION_SETUP_REQUIRED' || code === 'PAYLUK_SETUP_REQUIRED') {
         toast.info('This product is not yet available for purchase.');
         return;
       }
@@ -476,7 +476,7 @@ const CheckoutPage = () => {
                     Secure Payment Gateway will open here
                   </p>
                   <p className="text-[10px] text-gray-400 mt-1 uppercase tracking-widest font-black">
-                    Secure payment by Payluk
+                    Secure payment by Nuvion
                   </p>
                 </div>
               </section>
@@ -571,7 +571,7 @@ const CheckoutPage = () => {
                   </p>
                 ) : (
                   <p className="mt-2 text-center text-[11px] leading-relaxed text-gray-400">
-                    Choose delivery next, then pay securely with Payluk without leaving URA.
+                    Choose delivery next, then pay securely with Nuvion without leaving URA.
                   </p>
                 )}
 

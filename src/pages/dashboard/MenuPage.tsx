@@ -14,6 +14,7 @@ import {
   PackagePlus,
   Plus,
   Wallet,
+  CreditCard,
   Boxes,
 } from 'lucide-react';
 import { useAuthContext } from '@/context/auth-provider';
@@ -66,6 +67,7 @@ const MenuPage = () => {
     label: 'Business Tools',
     items: [
       { title: 'List a Product', icon: PackagePlus, path: '/dashboard/post/create?type=product' },
+      { title: 'Payment setup', icon: CreditCard, path: '/dashboard/payment-setup' },
       { title: 'Inventory', icon: Boxes, path: '/dashboard/inventory' },
       { title: 'Shop Orders', icon: Store, path: '/dashboard/shop-orders' },
       // { title: 'Business Loan', icon: BadgePercent, path: '/dashboard/loans' },

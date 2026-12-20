@@ -18,6 +18,7 @@ const VerifyEmail = lazy(() => import('@/pages/auth/VerifyEmail'));
 const ResetPassword = lazy(() => import('@/pages/auth/ResetPassword'));
 const PostDetail = lazy(() => import('@/pages/public/PostDetail'));
 const ProductsPage = lazy(() => import('@/pages/public/Products'));
+const PublicCheckoutPage = lazy(() => import('@/pages/public/PublicCheckoutPage'));
 const TermsOfService = lazy(() => import('@/pages/public/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('@/pages/public/PrivacyPolicy'));
 const DeleteAccount = lazy(() => import('@/pages/public/DeleteAccount'));
@@ -71,6 +72,7 @@ const TransactionHistoryPage = lazy(
 const HeldOrdersPage = lazy(() => import('@/components/wallets/pages/HeldOrdersPage'));
 const WithdrawalPage = lazy(() => import('@/components/wallets/pages/WithdrawalPage'));
 const InventoryPage = lazy(() => import('@/pages/dashboard/Inventory'));
+const MerchantPaymentSetupPage = lazy(() => import('@/pages/dashboard/MerchantPaymentSetupPage'));
 
 // --- Auth Routes ---
 export const authenticationRoutePaths = [
@@ -146,6 +148,7 @@ export const protectedRoutePaths = [
   { path: '/dashboard/orders/:orderId', element: <OrderDetailsPage /> },
   { path: PROTECTED_ROUTES.IMAGE_SEARCH, element: <ImageSearch /> },
   { path: PROTECTED_ROUTES.INVENTORY, element: <InventoryPage /> },
+  { path: '/dashboard/payment-setup', element: <MerchantPaymentSetupPage /> },
   { path: BASE_ROUTE.PAYLUK_PAYMENT_COMPLETE, element: <PaymentCompletePage /> },
   { path: BASE_ROUTE.PAYMENT_COMPLETE, element: <PaymentCompletePage /> },
 ];
@@ -167,6 +170,7 @@ export const baseRoutePaths = [
   { path: '/posts/:id', element: <PostDetail /> },
   // Public marketplace so visitors can browse products before signing in.
   { path: '/products', element: <ProductsPage /> },
+  { path: '/checkout/:businessSlug', element: <PublicCheckoutPage /> },
   // Public so the email link works whether or not the user is logged in,
   // and so the "Verify Now" banner isn't bounced by the auth-redirect guard.
   { path: AUTH_ROUTES.VERIFY_EMAIL, element: <VerifyEmail /> },

@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button';
 import API from '@/lib/axios-client';
 import CheckoutAd from '@/components/ads/CheckoutAd';
 import { paymentsApi } from '@/lib/payments-api';
+import { getGuestOrderAccess } from '@/lib/guest-access';
+import { publicCheckoutApi } from '@/lib/public-checkout-api';
+import { clearPublicCart } from '@/lib/public-cart';
 import SendOrderToShop from '@/components/orders/SendOrderToShop';
 
 type Status = 'loading' | 'success' | 'already_confirmed' | 'pending' | 'error';
@@ -168,15 +171,73 @@ const PaymentCompletePage = () => {
   const navigate = useNavigate();
   // Payment return lands here with ?orderId=<URA order id>.
   const orderId = searchParams.get('orderId');
+  const flutterwaveTransactionId = searchParams.get('transaction_id') || '';
+  const flutterwaveReference = searchParams.get('tx_ref') || '';
   const [status, setStatus] = useState<Status>('loading');
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [guestOrder, setGuestOrder] = useState(false);
 
   useEffect(() => {
     if (!orderId) {
       setStatus('error');
       setErrorMessage('No order reference found. Please check your orders page.');
       return;
+    }
+    const guestCredential = getGuestOrderAccess(orderId);
+    if (guestCredential) {
+      setGuestOrder(true);
+      let cancelled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const until = Date.now() + 3 * 60_000;
+      const checkGuest = async (first: boolean) => {
+        if (cancelled) return;
+        try {
+          const response = await publicCheckoutApi.status(
+            orderId,
+            guestCredential,
+            first && flutterwaveTransactionId && flutterwaveReference
+              ? { transactionId: flutterwaveTransactionId, txRef: flutterwaveReference }
+              : undefined,
+          );
+          const guest = response.order;
+          if (cancelled) return;
+          setOrder({
+            _id: guest.id,
+            orderNumber: guest.orderNumber,
+            totalAmount: guest.totalKobo / 100,
+            status: guest.fulfilmentStatus,
+            paymentStatus: guest.paymentStatus,
+            business: '',
+            shopName: guest.shopName,
+            shopPhone: null,
+            items: guest.items.map((item) => ({ name: item.name, quantity: item.quantity })),
+            deliveryMethod: guest.deliveryMethod,
+          });
+          if (guest.paymentStatus === 'paid') {
+            if (guest.storeSlug) clearPublicCart(guest.storeSlug);
+            setStatus(first ? 'already_confirmed' : 'success');
+            return;
+          }
+          if (guest.paymentStatus === 'failed') {
+            setStatus('error');
+            setErrorMessage('This card attempt did not complete. You can return to the store and start a new attempt.');
+            return;
+          }
+          setStatus('pending');
+        } catch (requestError: any) {
+          if (cancelled) return;
+          setStatus('error');
+          setErrorMessage(requestError?.response?.data?.message || 'We could not retrieve this guest order.');
+          return;
+        }
+        if (Date.now() < until) timer = setTimeout(() => void checkGuest(false), 4000);
+      };
+      void checkGuest(true);
+      return () => {
+        cancelled = true;
+        if (timer) clearTimeout(timer);
+      };
     }
     // Only URA's backend decides the order is paid (it checks with Nuvion);
     // this page just asks until it is. Timers are cancelled on unmount so
@@ -248,7 +309,7 @@ const PaymentCompletePage = () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [orderId, navigate]);
+  }, [orderId, navigate, flutterwaveTransactionId, flutterwaveReference]);
 
   // Payment sent but Nuvion hasn't confirmed it yet.
   if (status === 'pending') {
@@ -260,14 +321,15 @@ const PaymentCompletePage = () => {
           </div>
           <h1 className="text-2xl font-black text-gray-900 mb-2">Confirming your payment</h1>
           <p className="text-sm text-gray-500">
-            We&apos;re waiting for Nuvion to confirm order {order?.orderNumber}. This usually takes under a
-            minute. You don&apos;t need to pay again. You&apos;ll get a notification and an email as soon as it&apos;s confirmed.
+            {guestOrder
+              ? `We’re checking the card payment for order ${order?.orderNumber}. Please don’t pay again.`
+              : `We’re waiting for Nuvion to confirm order ${order?.orderNumber}. You don’t need to pay again.`}
           </p>
           <button
-            onClick={() => navigate(ORDERS_PATH)}
+            onClick={() => navigate(guestOrder ? '/' : ORDERS_PATH)}
             className="mt-6 w-full rounded-2xl bg-gray-900 py-3 text-sm font-bold text-white"
           >
-            Go to my orders
+            {guestOrder ? 'Continue browsing' : 'Go to my orders'}
           </button>
         </div>
       </div>
@@ -322,7 +384,7 @@ const PaymentCompletePage = () => {
               />
             </div>
           )}
-          <div className="flex flex-col sm:flex-row gap-3">
+          {!guestOrder && <div className="flex flex-col sm:flex-row gap-3">
             <Button
               asChild
               variant="outline"
@@ -336,7 +398,7 @@ const PaymentCompletePage = () => {
             >
               <Link to="/dashboard/product/cart">Back to Cart</Link>
             </Button>
-          </div>
+          </div>}
         </div>
       </div>
     );
@@ -428,7 +490,7 @@ const PaymentCompletePage = () => {
         )}
 
         {/* CTAs */}
-        <div className="flex flex-col sm:flex-row gap-3">
+        {!guestOrder && <div className="flex flex-col sm:flex-row gap-3">
           <Button
             asChild
             variant="outline"
@@ -449,7 +511,12 @@ const PaymentCompletePage = () => {
               <ArrowRight size={14} />
             </Link>
           </Button>
-        </div>
+        </div>}
+        {guestOrder && order?.paymentStatus === 'paid' && <div className="rounded-2xl border border-orange-100 bg-orange-50 p-4 text-center">
+          <p className="text-sm font-bold text-gray-900">Want to save your orders?</p>
+          <p className="mt-1 text-xs text-gray-600">Create a URA account after checkout. This will not create a second wallet.</p>
+          <Button asChild className="mt-3 rounded-xl bg-gray-900"><Link to="/auth/register">Create an account</Link></Button>
+        </div>}
 
         <CheckoutAd businessId={order?.business} />
       </div>

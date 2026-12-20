@@ -21,6 +21,7 @@ import {
   Store,
   Tag,
   Wallet,
+  WalletCards,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -50,6 +51,7 @@ export const SIDEBAR_SHOPPING: MenuEntry[] = [
 
 export const SIDEBAR_BUSINESS: MenuEntry[] = [
   { title: 'List a Product', url: '/dashboard/post/create?type=product', icon: PackagePlus, short: 'Sell' },
+  { title: 'Payment setup', url: '/dashboard/payment-setup', icon: WalletCards },
   { title: 'Inventory', url: '/dashboard/inventory', icon: Boxes },
   { title: 'Shop Orders', url: '/dashboard/shop-orders', icon: Store, short: 'Shop' },
 ];

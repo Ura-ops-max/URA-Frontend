@@ -357,7 +357,7 @@ export default function BusinessStorefront({
             )}
             {publicCheckoutEnabled && checkoutCapabilities && (
               <p className="mt-3 rounded-xl bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600">
-                {checkoutCapabilities.card ? 'Card checkout available' : checkoutCapabilities.pickupReservation ? 'Reserve and pay at pickup' : 'Online payment is currently unavailable at this store.'}
+                {checkoutCapabilities.card ? 'Card checkout available' : checkoutCapabilities.pickupReservation ? 'Reserve and pay at pickup' : checkoutCapabilities.purchaseRequest ? 'Send a purchase request if payment setup is pending' : 'Online payment is currently unavailable at this store.'}
               </p>
             )}
 
@@ -558,7 +558,7 @@ export default function BusinessStorefront({
               {formatNaira(cartTotal)}
             </span>
             <span className="flex items-center gap-1 text-sm font-bold text-orange-300">
-              {checkoutCapabilities?.canCheckout ? 'View cart & checkout' : 'View cart'} <ChevronRight className="h-4 w-4" />
+              {checkoutCapabilities?.canCheckout ? 'View cart & checkout' : checkoutCapabilities?.purchaseRequest ? 'Send purchase request' : 'View cart'} <ChevronRight className="h-4 w-4" />
             </span>
           </Link>
         </div>

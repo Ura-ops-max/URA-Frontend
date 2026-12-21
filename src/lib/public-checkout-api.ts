@@ -14,8 +14,9 @@ export interface PublicOrderResponse {
   order: { id: string; orderNumber: string; totalKobo: number; currency: 'NGN'; itemsTotalKobo?: number; deliveryKobo?: number; platformFeeKobo?: number; deliveryMethod?: 'pickup' | 'delivery'; pickupReservationExpiresAt?: string; pickupReservationStatus?: 'reserved' | 'collected' | 'cancelled' | 'expired' };
   accessCredential: string;
   accessExpiresAt: string;
-  checkoutType?: 'online_payment' | 'pickup_reservation';
+  checkoutType?: 'online_payment' | 'pickup_reservation' | 'purchase_request';
   paymentStatus?: 'pending' | 'paid' | 'failed';
+  purchaseRequestStatus?: 'waiting_for_payment_setup' | 'ready_to_pay';
 }
 
 export interface PublicOrderStatus {
@@ -33,7 +34,8 @@ export interface PublicOrderStatus {
   storeSlug: string;
   items: { name: string; quantity: number; priceKobo: number }[];
   deliveryMethod: 'pickup' | 'delivery';
-  checkoutType?: 'online_payment' | 'pickup_reservation';
+  checkoutType?: 'online_payment' | 'pickup_reservation' | 'purchase_request';
+  purchaseRequestStatus?: 'waiting_for_payment_setup' | 'ready_to_pay';
   pickupReservationStatus?: 'reserved' | 'collected' | 'cancelled' | 'expired' | null;
   pickupReservationExpiresAt?: string | null;
 }
@@ -45,7 +47,7 @@ export interface PublicPaymentAttemptResponse {
 
 export interface PublicCheckoutCapabilities {
   success: boolean;
-  methods: { bankTransfer: boolean; card: boolean; pickupReservation: boolean; canCheckout: boolean };
+  methods: { bankTransfer: boolean; card: boolean; pickupReservation: boolean; canCheckout: boolean; purchaseRequest?: boolean };
 }
 
 export interface MerchantPaymentSetup {
@@ -56,7 +58,7 @@ export interface MerchantPaymentSetup {
     name: string;
     slug: string;
     pickupReservationEnabled: boolean;
-    flutterwave: { status: string; nextAction: string };
+    flutterwave: { status: string; nextAction: string; bankName?: string | null; accountNumberLast4?: string | null };
     nuvion: { status: string; nextAction: string };
   }[];
 }
@@ -94,6 +96,11 @@ export const publicCheckoutApi = {
 
 export const merchantPaymentApi = {
   setup: async () => (await API.get<MerchantPaymentSetup>('/merchant/payment-setup')).data,
+  banks: async () => (await API.get<{ success: boolean; banks: { code: string; name: string }[] }>('/merchant/flutterwave/banks')).data,
+  resolveBank: async (businessId: string, bankCode: string, accountNumber: string) =>
+    (await API.post<{ success: boolean; accountName: string; accountNumberLast4: string }>(`/merchant/stores/${encodeURIComponent(businessId)}/flutterwave/resolve-account`, { bankCode, accountNumber })).data,
+  connectBank: async (businessId: string, input: { bankCode: string; accountNumber: string; accountNameConfirmation: string; confirmAuthorized: true }) =>
+    (await API.post<{ success: boolean; status: string; bankName?: string; accountNumberLast4?: string }>(`/merchant/stores/${encodeURIComponent(businessId)}/flutterwave/connect-bank`, input)).data,
   setPickupReservations: async (businessId: string, enabled: boolean) =>
     (await API.put<{ success: boolean; pickupReservationEnabled: boolean }>(`/merchant/stores/${encodeURIComponent(businessId)}/pickup-reservations`, { enabled })).data,
 };

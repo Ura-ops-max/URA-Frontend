@@ -61,6 +61,7 @@ export default function PublicCheckoutPage() {
             accessExpiresAt: '',
             checkoutType: saved.checkoutType,
             paymentStatus: saved.paymentStatus,
+            purchaseRequestStatus: saved.purchaseRequestStatus,
           });
           setReservationCancelled(saved.pickupReservationStatus === 'cancelled' || saved.pickupReservationStatus === 'expired');
           setDeliveryMethod(saved.deliveryMethod);
@@ -103,8 +104,8 @@ export default function PublicCheckoutPage() {
     event.preventDefault();
     setError('');
     if (!hasItems) return setError('Your cart is empty.');
-    if (!capabilities?.canCheckout) return setError('This store is not accepting orders through URA right now.');
-    if (!capabilities.card && (!capabilities.pickupReservation || deliveryMethod !== 'pickup')) {
+    if (!capabilities?.canCheckout && !capabilities?.purchaseRequest) return setError('This store is not accepting orders through URA right now.');
+    if (!capabilities.card && !capabilities.purchaseRequest && (!capabilities.pickupReservation || deliveryMethod !== 'pickup')) {
       return setError('This store can only accept unpaid reservations for pickup right now.');
     }
     if (capabilities.card && !email.trim()) return setError('Enter an email address for hosted card checkout.');
@@ -129,6 +130,22 @@ export default function PublicCheckoutPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const refreshPurchaseRequest = async () => {
+    if (!order) return;
+    setBusy(true);
+    setError('');
+    try {
+      const [capabilityResult, statusResult] = await Promise.all([
+        publicCheckoutApi.capabilities(businessSlug),
+        publicCheckoutApi.status(order.order.id, order.accessCredential),
+      ]);
+      setCapabilities(capabilityResult.methods);
+      setOrder((current) => current ? { ...current, purchaseRequestStatus: statusResult.order.purchaseRequestStatus } : current);
+    } catch {
+      setError('Could not refresh this request. Please try again.');
+    } finally { setBusy(false); }
   };
 
   const payByCard = async () => {
@@ -193,7 +210,15 @@ export default function PublicCheckoutPage() {
             {(order.order.platformFeeKobo || 0) > 0 && <div className="flex justify-between"><span className="text-gray-600">Disclosed service charge</span><span>{formatNGN(order.order.platformFeeKobo || 0)}</span></div>}
             <div className="flex justify-between border-t border-orange-100 pt-2 font-bold"><span>Total</span><span>{formatNGN(order.order.totalKobo)}</span></div>
           </div>
-          {order.checkoutType === 'pickup_reservation' ? (
+          {order.checkoutType === 'purchase_request' ? (
+            <div className="mt-4 rounded-xl border border-blue-200 bg-white p-4 text-sm text-blue-900">
+              <p className="font-bold">{order.purchaseRequestStatus === 'ready_to_pay' ? 'Payment is now available' : 'Purchase request sent'}</p>
+              <p className="mt-1">{order.purchaseRequestStatus === 'ready_to_pay' ? 'A payment route is available. Check current store options before paying.' : 'The store has received your request. No payment was taken and stock is not reserved.'}</p>
+              {order.purchaseRequestStatus === 'ready_to_pay' && capabilities?.card && <Button disabled={busy} onClick={() => void payByCard()} className="mt-3 h-11 w-full rounded-xl bg-gray-900 font-bold hover:bg-black"><CreditCard className="mr-2 h-4 w-4" />Pay securely by card</Button>}
+              <Button variant="outline" disabled={busy} onClick={() => void refreshPurchaseRequest()} className="mt-3 w-full">{busy ? 'Checking…' : 'Check payment availability'}</Button>
+              {business.contact?.whatsapp && <a className="mt-3 block text-center font-semibold text-green-700 underline" href={`https://wa.me/${String(business.contact.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${business.businessName}, I sent purchase request ${order.order.orderNumber}. Can you confirm availability?`)}`} target="_blank" rel="noreferrer">Message the store on WhatsApp</a>}
+            </div>
+          ) : order.checkoutType === 'pickup_reservation' ? (
             <div className="mt-4 rounded-xl border border-amber-200 bg-white p-4 text-sm text-amber-900">
               <p className="font-bold">{reservationCancelled ? 'Reservation cancelled' : 'Reservation placed · payment not received'}</p>
               <p className="mt-1">{reservationCancelled ? 'No payment was recorded. You may return to the store to shop again.' : `Pay at ${business.businessName} when you collect your order. This is not a payment receipt.`}</p>
@@ -218,7 +243,7 @@ export default function PublicCheckoutPage() {
             <h2 className="font-bold text-gray-900">Fulfilment</h2>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {(['pickup', 'delivery'] as const).map((method) => {
-                const unavailable = method === 'delivery' && !capabilities?.card;
+                const unavailable = method === 'delivery' && !capabilities?.card && !capabilities?.purchaseRequest;
                 return <button key={method} type="button" disabled={unavailable} onClick={() => setDeliveryMethod(method)} className={`rounded-xl border px-4 py-3 text-sm font-semibold capitalize disabled:cursor-not-allowed disabled:opacity-40 ${deliveryMethod === method ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-gray-200 text-gray-600'}`}>{method}</button>;
               })}
             </div>
@@ -226,9 +251,10 @@ export default function PublicCheckoutPage() {
           </section>
           {capabilityError && <p role="alert" className="text-sm text-red-600">Could not check payment availability. Please try again.</p>}
           {capabilities && !capabilities.canCheckout && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Online payment is currently unavailable at this store.</p>}
+          {capabilities?.purchaseRequest && <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">This store has not finished payment setup. You can send a purchase request without paying now.</p>}
           {capabilities?.pickupReservation && !capabilities.card && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Pickup reservation is available. Payment is made in store and is not confirmed online.</p>}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <Button disabled={busy || !hasItems || !capabilities?.canCheckout || (!capabilities.card && deliveryMethod !== 'pickup')} className="h-12 w-full rounded-xl bg-orange-600 font-bold hover:bg-orange-700">{busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Preparing order…</> : capabilities?.card ? 'Review secure payment' : 'Reserve and pay at pickup'}</Button>
+          <Button disabled={busy || !hasItems || (!capabilities?.canCheckout && !capabilities?.purchaseRequest) || (capabilities?.pickupReservation && !capabilities.card && !capabilities.purchaseRequest && deliveryMethod !== 'pickup')} className="h-12 w-full rounded-xl bg-orange-600 font-bold hover:bg-orange-700">{busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Preparing order…</> : capabilities?.purchaseRequest && !capabilities.canCheckout ? 'Send purchase request' : capabilities?.card ? 'Review secure payment' : 'Reserve and pay at pickup'}</Button>
           <p className="text-center text-xs text-gray-400">No account or URA wallet is created for guest checkout.</p>
         </form>
       )}

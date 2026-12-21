@@ -39,6 +39,8 @@ import FollowList from '@/components/profile/FollowList';
 import { BusinessContactInfo } from '@/components/profile/BusinessContactInfo';
 import { UnfollowDialog } from '@/components/profile/UnfollowDialog';
 import { AuthPromptModal } from '@/components/shared/AuthPromptModel';
+import { readPublicCart, PUBLIC_CART_CHANGED_EVENT } from '@/lib/public-cart';
+import { publicCheckoutApi, type PublicCheckoutCapabilities } from '@/lib/public-checkout-api';
 
 type Tab = 'Products' | 'Posts' | 'Reviews' | 'About' | 'Followers';
 
@@ -166,9 +168,38 @@ export default function BusinessStorefront({
 
   // ── Sticky "View cart" bar ─────────────────────────────────────────────
   const { cart } = useCartContext();
+  const publicCheckoutEnabled = import.meta.env.VITE_PUBLIC_CHECKOUT_ENABLED === 'true';
+  const [checkoutCapabilities, setCheckoutCapabilities] = useState<PublicCheckoutCapabilities['methods'] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!publicCheckoutEnabled || !business.slug) {
+      setCheckoutCapabilities(null);
+      return;
+    }
+    publicCheckoutApi.capabilities(business.slug)
+      .then((result) => { if (!cancelled) setCheckoutCapabilities(result.methods); })
+      .catch(() => { if (!cancelled) setCheckoutCapabilities(null); });
+    return () => { cancelled = true; };
+  }, [business.slug, publicCheckoutEnabled]);
+  const [guestCart, setGuestCart] = useState(() => business.slug ? readPublicCart(business.slug) : []);
+  useEffect(() => {
+    if (!business.slug) return;
+    const refresh = (event?: Event) => {
+      const custom = event as CustomEvent<string> | undefined;
+      if (!custom?.detail || custom.detail === business.slug) setGuestCart(readPublicCart(business.slug));
+    };
+    window.addEventListener(PUBLIC_CART_CHANGED_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(PUBLIC_CART_CHANGED_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [business.slug]);
   const cartItems: any[] = isAuthenticated
     ? (cart?.items ?? []).filter((i: any) => i?.product)
-    : [];
+    : publicCheckoutEnabled
+      ? guestCart.map((item) => ({ product: { _id: item.productId, name: item.name, price: item.price }, quantity: item.quantity }))
+      : [];
   const cartCount = cartItems.reduce((n, i) => n + (Number(i.quantity) || 0), 0);
   const cartTotal = cartItems.reduce(
     (n, i) => n + (Number(i.product?.price) || 0) * (Number(i.quantity) || 0),
@@ -324,6 +355,11 @@ export default function BusinessStorefront({
             {business.tagline && (
               <p className="mt-3 text-sm leading-relaxed text-gray-600">{business.tagline}</p>
             )}
+            {publicCheckoutEnabled && checkoutCapabilities && (
+              <p className="mt-3 rounded-xl bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600">
+                {checkoutCapabilities.card ? 'Card checkout available' : checkoutCapabilities.pickupReservation ? 'Reserve and pay at pickup' : 'Online payment is currently unavailable at this store.'}
+              </p>
+            )}
 
             {/* Stats */}
             <dl className="mt-4 grid grid-cols-3 divide-x divide-gray-100 rounded-2xl bg-gray-50 py-2.5 text-center">
@@ -446,6 +482,8 @@ export default function BusinessStorefront({
                 type="post"
                 search={search}
                 onRequireAuth={() => requireAuth('order')}
+                allowGuestCheckout={publicCheckoutEnabled && Boolean(business.slug)}
+                guestStoreSlug={business.slug}
                 gridClassName="lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
               />
             )}
@@ -507,7 +545,7 @@ export default function BusinessStorefront({
           )}
         >
           <Link
-            to={PROTECTED_ROUTES.CART}
+            to={publicCheckoutEnabled && business.slug ? `/checkout/${business.slug}` : PROTECTED_ROUTES.CART}
             className="mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl bg-gray-900 px-5 py-3.5 text-white shadow-2xl shadow-black/20 transition hover:bg-black"
           >
             <span className="flex items-center gap-2.5 text-sm font-semibold">
@@ -520,7 +558,7 @@ export default function BusinessStorefront({
               {formatNaira(cartTotal)}
             </span>
             <span className="flex items-center gap-1 text-sm font-bold text-orange-300">
-              View cart &amp; checkout <ChevronRight className="h-4 w-4" />
+              {checkoutCapabilities?.canCheckout ? 'View cart & checkout' : 'View cart'} <ChevronRight className="h-4 w-4" />
             </span>
           </Link>
         </div>

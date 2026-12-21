@@ -10,6 +10,8 @@ import { ProductCard } from './ProductCard';
 import { ProductDetailsModal } from './ProductDetailsModal';
 import type { ProductType } from '@/types/feed.types';
 import { useCartContext } from '@/context/cart-provider'; // Import the context hook
+import { addToPublicCart } from '@/lib/public-cart';
+import { toast } from 'sonner';
 
 interface ProductsFeedProps {
   targetId?: string; // The Business ID
@@ -20,6 +22,8 @@ interface ProductsFeedProps {
   search?: string;
   /** Override the product grid columns (e.g. a wider shop page). */
   gridClassName?: string;
+  allowGuestCheckout?: boolean;
+  guestStoreSlug?: string;
 }
 
 export default function ProductsFeed({
@@ -29,6 +33,8 @@ export default function ProductsFeed({
   category,
   search = '',
   gridClassName,
+  allowGuestCheckout = false,
+  guestStoreSlug,
 }: ProductsFeedProps) {
   const { isAuthenticated } = useAuthContext();
   const { addItem } = useCartContext(); // Pull the cart methods
@@ -38,6 +44,16 @@ export default function ProductsFeed({
   // Centralized Add to Cart Handler
   const handleAddToCart = async (product: ProductType) => {
     if (!isAuthenticated) {
+      if (allowGuestCheckout && guestStoreSlug) {
+        addToPublicCart(guestStoreSlug, {
+          productId: product._id,
+          name: product.name,
+          price: product.price,
+          image: product.media?.[0] || '',
+        });
+        toast.success('Added to your order');
+        return;
+      }
       return onRequireAuth?.();
     }
 

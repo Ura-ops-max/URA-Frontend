@@ -36,6 +36,9 @@ jobs:
           echo "VITE_API_ROOT_URL=${{ secrets.VITE_API_ROOT_URL }}" >> .env.production
           echo "VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}" >> .env.production
           echo "VITE_VAPID_PUBLIC_KEY=${{ secrets.VITE_VAPID_PUBLIC_KEY }}" >> .env.production
+          # Expose the checkout UI; the backend remains the authority for
+          # whether a store can accept a card payment or pickup reservation.
+          echo "VITE_PUBLIC_CHECKOUT_ENABLED=true" >> .env.production
           echo "VITE_AI_SEARCH_BASE_URL=https://1f56j28jcc.execute-api.eu-west-1.amazonaws.com/Stage" >> .env.production
 
       - name: Build project

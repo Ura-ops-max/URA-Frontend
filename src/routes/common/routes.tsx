@@ -72,6 +72,7 @@ const HeldOrdersPage = lazy(() => import('@/components/wallets/pages/HeldOrdersP
 const WithdrawalPage = lazy(() => import('@/components/wallets/pages/WithdrawalPage'));
 const InventoryPage = lazy(() => import('@/pages/dashboard/Inventory'));
 const MerchantPaymentSetupPage = lazy(() => import('@/pages/dashboard/MerchantPaymentSetupPage'));
+const FinancialOperationsPage = lazy(() => import('@/pages/dashboard/FinancialOperationsPage'));
 
 // --- Auth Routes ---
 export const authenticationRoutePaths = [
@@ -149,6 +150,7 @@ export const protectedRoutePaths = [
   { path: PROTECTED_ROUTES.IMAGE_SEARCH, element: <ImageSearch /> },
   { path: PROTECTED_ROUTES.INVENTORY, element: <InventoryPage /> },
   { path: '/dashboard/payment-setup', element: <MerchantPaymentSetupPage /> },
+  { path: '/admin/financial-operations', element: <FinancialOperationsPage /> },
   { path: BASE_ROUTE.PAYLUK_PAYMENT_COMPLETE, element: <PaymentCompletePage /> },
   { path: BASE_ROUTE.PAYMENT_COMPLETE, element: <PaymentCompletePage /> },
 ];

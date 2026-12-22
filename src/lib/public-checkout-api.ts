@@ -11,7 +11,7 @@ export interface PublicOrderInput {
 
 export interface PublicOrderResponse {
   success: boolean;
-  order: { id: string; orderNumber: string; totalKobo: number; currency: 'NGN'; itemsTotalKobo?: number; deliveryKobo?: number; platformFeeKobo?: number; deliveryMethod?: 'pickup' | 'delivery'; pickupReservationExpiresAt?: string; pickupReservationStatus?: 'reserved' | 'collected' | 'cancelled' | 'expired' };
+  order: { id: string; orderNumber: string; totalKobo: number; currency: 'NGN'; itemsTotalKobo?: number; deliveryKobo?: number; deliveryMethod?: 'pickup' | 'delivery'; pickupReservationExpiresAt?: string; pickupReservationStatus?: 'reserved' | 'collected' | 'cancelled' | 'expired' };
   accessCredential: string;
   accessExpiresAt: string;
   checkoutType?: 'online_payment' | 'pickup_reservation' | 'purchase_request';
@@ -25,7 +25,6 @@ export interface PublicOrderStatus {
   totalKobo: number;
   itemsTotalKobo: number;
   deliveryKobo: number;
-  platformFeeKobo: number;
   currency: 'NGN';
   paymentStatus: 'pending' | 'paid' | 'failed';
   settlementStatus?: 'not_applicable' | 'pending' | 'settled' | 'failed' | 'review';
@@ -95,12 +94,12 @@ export const publicCheckoutApi = {
 };
 
 export const merchantPaymentApi = {
-  setup: async () => (await API.get<MerchantPaymentSetup>('/merchant/payment-setup')).data,
-  banks: async () => (await API.get<{ success: boolean; banks: { code: string; name: string }[] }>('/merchant/flutterwave/banks')).data,
+  setup: async () => (await API.get<MerchantPaymentSetup>('/merchant/payment-setup', { timeout: 8000 })).data,
+  banks: async () => (await API.get<{ success: boolean; banks: { code: string; name: string }[] }>('/merchant/flutterwave/banks', { timeout: 10000 })).data,
   resolveBank: async (businessId: string, bankCode: string, accountNumber: string) =>
-    (await API.post<{ success: boolean; accountName: string; accountNumberLast4: string }>(`/merchant/stores/${encodeURIComponent(businessId)}/flutterwave/resolve-account`, { bankCode, accountNumber })).data,
-  connectBank: async (businessId: string, input: { bankCode: string; accountNumber: string; accountNameConfirmation: string; confirmAuthorized: true }) =>
-    (await API.post<{ success: boolean; status: string; bankName?: string; accountNumberLast4?: string }>(`/merchant/stores/${encodeURIComponent(businessId)}/flutterwave/connect-bank`, input)).data,
+    (await API.post<{ success: boolean; accountName: string; accountNumberLast4: string }>(`/merchant/stores/${encodeURIComponent(businessId)}/flutterwave/resolve-account`, { bankCode, accountNumber }, { timeout: 12000 })).data,
+  connectBank: async (businessId: string, input: { bankCode: string; accountNumber: string; accountNameConfirmation: string; confirmAuthorized: true; confirmDestinationChange?: true }) =>
+    (await API.post<{ success: boolean; status: string; bankName?: string; accountNumberLast4?: string }>(`/merchant/stores/${encodeURIComponent(businessId)}/flutterwave/connect-bank`, input, { timeout: 20000 })).data,
   setPickupReservations: async (businessId: string, enabled: boolean) =>
     (await API.put<{ success: boolean; pickupReservationEnabled: boolean }>(`/merchant/stores/${encodeURIComponent(businessId)}/pickup-reservations`, { enabled })).data,
 };

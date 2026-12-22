@@ -207,7 +207,6 @@ export default function PublicCheckoutPage() {
           <div className="mt-3 space-y-1 border-t border-orange-100 pt-3 text-sm">
             <div className="flex justify-between"><span className="text-gray-600">Items</span><span>{formatNGN(order.order.itemsTotalKobo ?? estimateKobo)}</span></div>
             <div className="flex justify-between"><span className="text-gray-600">Delivery</span><span>{formatNGN(order.order.deliveryKobo ?? 0)}</span></div>
-            {(order.order.platformFeeKobo || 0) > 0 && <div className="flex justify-between"><span className="text-gray-600">Disclosed service charge</span><span>{formatNGN(order.order.platformFeeKobo || 0)}</span></div>}
             <div className="flex justify-between border-t border-orange-100 pt-2 font-bold"><span>Total</span><span>{formatNGN(order.order.totalKobo)}</span></div>
           </div>
           {order.checkoutType === 'purchase_request' ? (
@@ -216,7 +215,7 @@ export default function PublicCheckoutPage() {
               <p className="mt-1">{order.purchaseRequestStatus === 'ready_to_pay' ? 'A payment route is available. Check current store options before paying.' : 'The store has received your request. No payment was taken and stock is not reserved.'}</p>
               {order.purchaseRequestStatus === 'ready_to_pay' && capabilities?.card && <Button disabled={busy} onClick={() => void payByCard()} className="mt-3 h-11 w-full rounded-xl bg-gray-900 font-bold hover:bg-black"><CreditCard className="mr-2 h-4 w-4" />Pay securely by card</Button>}
               <Button variant="outline" disabled={busy} onClick={() => void refreshPurchaseRequest()} className="mt-3 w-full">{busy ? 'Checking…' : 'Check payment availability'}</Button>
-              {business.contact?.whatsapp && <a className="mt-3 block text-center font-semibold text-green-700 underline" href={`https://wa.me/${String(business.contact.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${business.businessName}, I sent purchase request ${order.order.orderNumber}. Can you confirm availability?`)}`} target="_blank" rel="noreferrer">Message the store on WhatsApp</a>}
+              {business.contact?.whatsapp && <a className="mt-3 block text-center font-semibold text-green-700 underline" href={`https://wa.me/${String(business.contact.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${business.businessName}, I sent purchase request ${order.order.orderNumber} for ${items.map(item => `${item.quantity} × ${item.name}`).join(', ')}. The current order total is ${formatNGN(order.order.totalKobo)}. Please confirm availability and let me know when payment is available.`)}`} target="_blank" rel="noreferrer">Message the store on WhatsApp</a>}
             </div>
           ) : order.checkoutType === 'pickup_reservation' ? (
             <div className="mt-4 rounded-xl border border-amber-200 bg-white p-4 text-sm text-amber-900">

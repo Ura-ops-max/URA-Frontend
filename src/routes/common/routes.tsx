@@ -61,7 +61,6 @@ const PasswordSecurity = lazy(() => import('@/components/settings/pages/Password
 const NotificationsPage = lazy(() => import('@/components/settings/pages/NotificationLog'));
 const AboutPage = lazy(() => import('@/pages/public/About'));
 const ContactPage = lazy(() => import('@/pages/public/Contact'));
-const PaylukSetupPage = lazy(() => import('@/pages/dashboard/PaylukSetupPage'));
 const ImageSearch = lazyNamed(() => import('@/pages/dashboard/ImageSearch'), 'ImageSearch');
 const PaymentCompletePage = lazy(() => import('@/pages/dashboard/PaymentCompletePage'));
 const WalletPage = lazy(() => import('@/pages/dashboard/Wallet'));
@@ -95,6 +94,7 @@ export const protectedRoutePaths = [
       { path: 'activities', element: <ActivityLog activities={[]} /> },
       { path: 'security', element: <PasswordSecurity /> },
       { path: 'alerts', element: <AlertSettings /> },
+      { path: 'payment-setup', element: <MerchantPaymentSetupPage /> },
     ],
   },
   {
@@ -131,7 +131,7 @@ export const protectedRoutePaths = [
     ],
   },
   { path: PROTECTED_ROUTES.USER_PROFILE, element: <ProfilePage /> },
-  { path: PROTECTED_ROUTES.SETTINGS_PAYLUK_SETUPPAGE, element: <PaylukSetupPage /> },
+  { path: PROTECTED_ROUTES.SETTINGS_PAYLUK_SETUPPAGE, element: <Navigate to="/dashboard/payment-setup" replace /> },
   { path: PROTECTED_ROUTES.BUSINESS_PROFILE, element: <ProfilePage /> },
   { path: PROTECTED_ROUTES.MENU, element: <MenuPage /> },
   { path: PROTECTED_ROUTES.PRODUCT_DETAIL, element: <ProductDetailsPage /> },

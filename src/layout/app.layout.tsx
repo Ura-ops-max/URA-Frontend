@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom';
 import PageErrorBoundary from '@/components/shared/PageErrorBoundary';
 
 import { AuthProvider } from '@/context/auth-provider';
-import { useAuthContext } from '@/context/auth-provider';
 import SearchContainer from '@/components/search/SearchContainer';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import AppSideBar from '@/components/shared/AppSideBar';
@@ -16,18 +15,11 @@ import { AlertsProvider } from '@/context/alerts-provider';
 import AlertsUnlockBanner from '@/components/alerts/AlertsUnlockBanner';
 import { SocketSync } from '@/context/socket-sync';
 import { ChatProvider } from '@/context/chat-provider';
-import PaylukOnboardingModal from '@/components/shared/PaylukOnboardingModal';
 import PageLoader from '@/components/shared/PageLoader';
 
 const AppLayoutContent = () => {
   const { pathname } = useLocation();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [paylukDismissed, setPaylukDismissed] = useState(false);
-  const { user, isAuthenticated, refetchAuth } = useAuthContext();
-
-  // Show the onboarding modal for any authenticated user without a Nuvion account.
-  // Dismissed state is session-only — reappears on next login until they set it up.
-  const showPaylukModal = isAuthenticated && !!user && !user.nuvionAccountId && !paylukDismissed;
 
   return (
     <>
@@ -71,16 +63,6 @@ const AppLayoutContent = () => {
         </AlertsProvider>
       </NotificationProvider>
 
-      {/* Payluk onboarding — shown until profile is created or dismissed */}
-      {showPaylukModal && (
-        <PaylukOnboardingModal
-          onSuccess={() => {
-            refetchAuth();
-            setPaylukDismissed(true);
-          }}
-          onDismiss={() => setPaylukDismissed(true)}
-        />
-      )}
     </>
   );
 };

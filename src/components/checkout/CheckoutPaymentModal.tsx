@@ -135,7 +135,7 @@ export default function CheckoutPaymentModal({
     }
   };
 
-  const canPayFromWallet = (wallet?.mainBalance ?? 0) >= payment.amountToPay;
+  const canPayFromWallet = Boolean(payment.customerId) && (wallet?.mainBalance ?? 0) >= payment.amountToPay;
   const payWithWallet = async () => {
     if (walletBusy) return;
     setWalletBusy(true);

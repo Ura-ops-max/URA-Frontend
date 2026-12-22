@@ -27,8 +27,6 @@ import { useForm } from 'react-hook-form';
 import { NIGERIAN_STATES } from '@/lib/nigerian-states';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { usePaylukGuard } from '@/hooks/use-payluk-guard';
-import PaylukOnboardingModal from '@/components/shared/PaylukOnboardingModal';
 import DeliverySelectionModal from '@/components/checkout/DeliverySelectionModal';
 import CheckoutPaymentModal from '@/components/checkout/CheckoutPaymentModal';
 import { paymentsApi, type PaymentType, type StartPaymentResponse } from '@/lib/payments-api';
@@ -51,7 +49,6 @@ const shippingSchema = z.object({
 type ShippingFormValues = z.infer<typeof shippingSchema>;
 
 // ──────────────────────────────────────────────────
-const MIN_ORDER_AMOUNT = 1000;
 
 const CheckoutPage = () => {
   const { cart, totalPrice } = useCartContext();
@@ -71,7 +68,6 @@ const CheckoutPage = () => {
     paymentType: PaymentType;
     payment: StartPaymentResponse;
   } | null>(null);
-  const { guard, showModal, onModalSuccess, onModalDismiss } = usePaylukGuard();
   const hasShippingAddress = !!(
     user?.shippingAddress?.fullAddress &&
     user?.shippingAddress?.city &&
@@ -206,9 +202,6 @@ const CheckoutPage = () => {
       ? 'Same-day delivery may be available: add your street address or use your current location.'
       : null;
 
-  // Every Payluk payment is an escrow, and Payluk's minimum escrow is ₦1,000.
-  const belowMinimum = totalPrice > 0 && totalPrice < MIN_ORDER_AMOUNT;
-
   const formattedPrice = (price: number) =>
     new Intl.NumberFormat('en-NG', {
       style: 'currency',
@@ -216,13 +209,10 @@ const CheckoutPage = () => {
       maximumFractionDigits: 0,
     }).format(price);
 
-  // Step 1 — "Proceed to Pay": validate the form, ensure the buyer has a Payluk
-  // profile, then prompt for the fulfilment method (delivery vs pickup).
+  // Step 1 — validate fulfilment details, then show the available delivery options.
   const onProceed = (formData: ShippingFormValues) => {
-    guard(() => {
-      setPendingForm(formData);
-      setShowDeliveryModal(true);
-    });
+    setPendingForm(formData);
+    setShowDeliveryModal(true);
   };
 
   // Step 2 — after the buyer picks delivery + payment type: create the order for
@@ -274,11 +264,6 @@ const CheckoutPage = () => {
       });
     } catch (error: any) {
       const code = error?.response?.data?.code;
-      if (code === 'NUVION_PROFILE_REQUIRED' || code === 'PAYLUK_PROFILE_REQUIRED') {
-        onModalDismiss();
-        guard(() => {});
-        return;
-      }
       if (code === 'PAYMENTS_BUSY') {
         toast.error('Payments are busy. Please try again in a moment.');
         return;
@@ -553,7 +538,7 @@ const CheckoutPage = () => {
                 <Button
                   type="button"
                   onClick={handleSubmit(onProceed)}
-                  disabled={isLoading || !cart?.items?.length || belowMinimum}
+                  disabled={isLoading || !cart?.items?.length}
                   className="w-full h-16 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl font-black text-base gap-3 px-3 transition-all active:scale-95 shadow-xl shadow-orange-200"
                 >
                   {isLoading ? (
@@ -565,15 +550,9 @@ const CheckoutPage = () => {
                     </>
                   )}
                 </Button>
-                {belowMinimum ? (
-                  <p className="mt-2 text-center text-xs font-semibold text-red-600">
-                    The minimum order is {formattedPrice(MIN_ORDER_AMOUNT)}. Please add more items.
-                  </p>
-                ) : (
-                  <p className="mt-2 text-center text-[11px] leading-relaxed text-gray-400">
-                    Choose delivery next, then pay securely with Nuvion without leaving URA.
-                  </p>
-                )}
+                <p className="mt-2 text-center text-[11px] leading-relaxed text-gray-400">
+                  Choose fulfilment next, then pay through the store&apos;s available route.
+                </p>
 
                 <CheckoutAd businessId={sellerBusinessId} />
 
@@ -596,8 +575,6 @@ const CheckoutPage = () => {
           </div>
         </form>
       </div>
-
-      {showModal && <PaylukOnboardingModal onSuccess={onModalSuccess} onDismiss={onModalDismiss} />}
 
       {showDeliveryModal && (
         <DeliverySelectionModal

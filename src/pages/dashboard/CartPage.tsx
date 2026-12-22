@@ -24,6 +24,9 @@ const CartPage = () => {
     staleTime: 5 * 60_000,
   });
   const shopState = shopOpenState((shopData as any)?.business?.operatingHours);
+  const publicCheckoutPath = (shopData as any)?.business?.slug
+    ? `/checkout/${encodeURIComponent(String((shopData as any).business.slug))}`
+    : '/dashboard/checkout';
 
   const formattedPrice = (price: number) =>
     new Intl.NumberFormat('en-NG', {
@@ -157,7 +160,7 @@ const CartPage = () => {
             </div>
 
             {shopState.open ? (
-              <Link to="/dashboard/checkout">
+              <Link to={publicCheckoutPath}>
                 <Button className="w-full h-14 bg-gray-900 hover:bg-orange-600 text-white rounded-2xl font-black gap-2 transition-all shadow-xl shadow-gray-200">
                   Proceed to Checkout
                   <ArrowRight size={18} />

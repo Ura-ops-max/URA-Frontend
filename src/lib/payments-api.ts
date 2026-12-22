@@ -21,7 +21,7 @@ export interface StartPaymentResponse {
   reference: string;
   amountToPay: number;
   breakdown: PaymentBreakdown;
-  customerId: string;
+  customerId?: string;
   paymentType: PaymentType;
   bankTransfer: BankTransferDetails;
 }
